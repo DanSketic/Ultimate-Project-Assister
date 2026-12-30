@@ -34,6 +34,7 @@ import type {
   Settings,
   SyncStatus,
   ToolStatus,
+  UpdateInfo,
 } from "./types";
 import * as mock from "./mock";
 
@@ -49,6 +50,49 @@ async function core() {
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await core();
   return invoke<T>(cmd, args);
+}
+
+// ---------------------------------------------------------------------------
+// Updates
+// ---------------------------------------------------------------------------
+
+/** The update `check` found, kept for the install that may follow. */
+let pendingUpdate: import("@tauri-apps/plugin-updater").Update | null = null;
+
+/** False until a public key is configured: the updater is not loaded without one. */
+export async function updaterConfigured(): Promise<boolean> {
+  if (!IS_TAURI) return true;
+  return call<boolean>("updater_configured");
+}
+
+/**
+ * Asks the release's `latest.json` whether there is a newer version. The
+ * signature is not checked here but on install, against the key built in.
+ */
+export async function checkUpdate(): Promise<UpdateInfo | null> {
+  if (!IS_TAURI) return mock.checkUpdate();
+  const { check } = await import("@tauri-apps/plugin-updater");
+  pendingUpdate = await check();
+  if (!pendingUpdate) return null;
+  return { version: pendingUpdate.version, notes: pendingUpdate.body ?? "", date: pendingUpdate.date ?? "" };
+}
+
+/**
+ * Downloads, verifies and installs the update `checkUpdate` found, then starts
+ * the new version. On Windows the installer closes the app itself.
+ */
+export async function installUpdate(progress: (done: number, total: number) => void): Promise<void> {
+  if (!IS_TAURI) return mock.installUpdate(progress);
+  if (!pendingUpdate) throw new Error("no update to install");
+  let done = 0;
+  let total = 0;
+  await pendingUpdate.downloadAndInstall((event) => {
+    if (event.event === "Started") total = event.data.contentLength ?? 0;
+    if (event.event === "Progress") done += event.data.chunkLength;
+    progress(done, total);
+  });
+  const { relaunch } = await import("@tauri-apps/plugin-process");
+  await relaunch();
 }
 
 // ---------------------------------------------------------------------------

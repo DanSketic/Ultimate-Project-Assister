@@ -59,6 +59,10 @@ pub struct Toggles {
     /// user has already logged in, and only conditionally.
     #[serde(default = "yes")]
     pub github: bool,
+    /// Look for a new version of the app once at start. One request to
+    /// GitHub for a small JSON file; nothing is downloaded until asked.
+    #[serde(default = "yes")]
+    pub update_check: bool,
 }
 
 /// `serde` needs a function for a default that is not `false`.
@@ -75,6 +79,7 @@ impl Default for Toggles {
             docker: false,
             fetch_on_scan: false,
             github: true,
+            update_check: true,
         }
     }
 }

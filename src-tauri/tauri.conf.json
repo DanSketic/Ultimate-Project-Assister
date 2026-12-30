@@ -34,6 +34,7 @@
   "bundle": {
     "active": true,
     "targets": ["msi", "nsis"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -42,6 +43,15 @@
     ],
     "windows": {
       "wix": { "language": ["en-US", "hu-HU"] }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyM0E4N0M3RkQ0RjE2NjQKUldSa0ZrLzl4NGM2RWdsME11b0J6YTJzYm1XRjV6OFR4YzZpaEE3RE1CTVRYdjFPanlnUjZ0QUQK",
+      "endpoints": [
+        "https://github.com/DanSketic/Ultimate-Project-Assister/releases/latest/download/latest.json"
+      ],
+      "windows": { "installMode": "passive" }
     }
   }
 }

@@ -358,6 +358,14 @@ pub async fn delete_targets(
 // Docker and toolchains
 // ---------------------------------------------------------------------------
 
+/// Whether the updater has a public key to check downloads against. Without
+/// one it is not loaded at all, and the frontend says so instead of offering a
+/// check that cannot run.
+#[tauri::command]
+pub fn updater_configured(app: AppHandle) -> bool {
+    app.config().plugins.0.contains_key("updater")
+}
+
 #[tauri::command]
 pub async fn docker_status() -> Result<DockerStatus, String> {
     // `docker info` waits on a named pipe that may not be listening, so this

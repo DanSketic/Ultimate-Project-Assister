@@ -24,6 +24,8 @@
     "core:window:allow-maximize",
     "core:event:default",
     "dialog:allow-open",
-    "notification:default"
+    "notification:default",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

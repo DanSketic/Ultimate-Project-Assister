@@ -176,6 +176,19 @@ export function SettingsView({ app }: { app: App }) {
         />
       </div>
 
+      <div style={card}>
+        <div style={cardTitle}>{t.updTitle}</div>
+        <UpdateBody app={app} />
+        <ToggleRow
+          on={settings.toggles.updateCheck}
+          label={t.updAuto}
+          hint={t.updAutoH}
+          onToggle={() =>
+            app.patchSettings({ toggles: { ...settings.toggles, updateCheck: !settings.toggles.updateCheck } })
+          }
+        />
+      </div>
+
       {/* What the close button does. Two words rather than a switch: "closing
           goes to the tray" and "closing quits" are two behaviours, not a
           feature that is on or off. */}
@@ -336,6 +349,109 @@ export function SettingsView({ app }: { app: App }) {
 }
 
 /** The switch used by every settings toggle, so they cannot drift apart. */
+/**
+ * The installed version, what the last check found, and the one button that
+ * fits: check, or install what was found. Notes are the release's own text.
+ */
+function UpdateBody({ app }: { app: App }) {
+  const { t, update } = app;
+  const busy = update.phase === "checking" || update.phase === "downloading" || update.phase === "installing";
+  const button = (label: string, onClick: () => void, strong = false) => (
+    <button
+      type="button"
+      className={strong ? "h-accent-strong" : "h-ghost"}
+      disabled={busy}
+      onClick={onClick}
+      style={{
+        border: `1px solid ${strong ? "rgba(var(--accrgb),.5)" : "rgba(var(--wrgb),.12)"}`,
+        borderRadius: 9,
+        background: strong ? "rgba(var(--accrgb),.16)" : "rgba(var(--wrgb),.03)",
+        color: strong ? "var(--accTx)" : "rgba(var(--trgb),.8)",
+        padding: "6px 12px",
+        cursor: busy ? "default" : "pointer",
+        fontSize: 11.5,
+        fontWeight: strong ? 600 : 500,
+        opacity: busy ? 0.55 : 1,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  const percent = update.total ? Math.round(((update.done ?? 0) / update.total) * 100) : 0;
+  const line =
+    update.phase === "checking"
+      ? t.updChecking
+      : update.phase === "none"
+        ? t.updLatest
+        : update.phase === "off"
+          ? t.updOff
+          : update.phase === "error"
+            ? `${t.updFailed} ${update.error}`
+            : update.phase === "downloading"
+              ? `${t.updDownloading} · ${percent}%`
+              : update.phase === "installing"
+                ? t.updInstalling
+                : "";
+
+  return (
+    <div style={{ padding: "4px 0 10px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 12, color: "rgba(var(--trgb),.55)" }}>{t.updInstalled}</span>
+        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12, fontWeight: 600 }}>
+          v{__APP_VERSION__}
+        </span>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+          {update.phase === "available"
+            ? button(t.updInstall, () => void app.installUpdate(), true)
+            : update.phase !== "off" && button(t.updCheck, () => void app.checkUpdate())}
+        </span>
+      </div>
+
+      {update.phase === "available" && update.info && (
+        <div
+          style={{
+            marginTop: 10,
+            borderRadius: 10,
+            border: "1px solid rgba(var(--accrgb),.3)",
+            background: "rgba(var(--accrgb),.07)",
+            padding: "10px 12px",
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--accTx)", marginBottom: 4 }}>
+            {t.updAvailable} v{update.info.version}
+          </div>
+          {update.info.notes && (
+            <div style={{ fontSize: 11.5, lineHeight: 1.5, color: "rgba(var(--trgb),.72)", whiteSpace: "pre-wrap" }}>
+              {update.info.notes}
+            </div>
+          )}
+        </div>
+      )}
+
+      {update.phase === "downloading" && (
+        <div style={{ marginTop: 10, height: 4, borderRadius: 99, background: "rgba(var(--wrgb),.08)", overflow: "hidden" }}>
+          <div style={{ width: `${percent}%`, height: "100%", background: "var(--acc)", transition: "width .2s" }} />
+        </div>
+      )}
+
+      {line && (
+        <div
+          style={{
+            marginTop: 8,
+            fontSize: 11.5,
+            lineHeight: 1.5,
+            color: update.phase === "error" ? "var(--danTx)" : "rgba(var(--trgb),.55)",
+          }}
+        >
+          {line}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ToggleRow({
   on,
   label,

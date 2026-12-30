@@ -36,6 +36,7 @@ import type {
   SyncStatus,
   Theme,
   ToolStatus,
+  UpdateInfo,
   View,
 } from "./types";
 
@@ -59,6 +60,18 @@ export interface DockerTask {
  * volumes all take something somebody may still want, so they are opt-in.
  */
 const PRUNE_DEFAULT: PruneTarget[] = ["images", "cache"];
+
+/**
+ * Where the app stands with its own updates. `off` means no public key is
+ * configured, so the updater is not loaded and nothing can be checked.
+ */
+export interface UpdateState {
+  phase: "idle" | "off" | "checking" | "none" | "available" | "downloading" | "installing" | "error";
+  info?: UpdateInfo;
+  done?: number;
+  total?: number;
+  error?: string;
+}
 
 /** Default width each view asks for, before the sidebar is added. */
 const VIEW_WIDTH: Record<View, number> = {
@@ -264,6 +277,8 @@ export function useApp() {
   const [dockerTask, setDockerTask] = useState<DockerTask | null>(null);
   /** Every container, for the containers view; null until Docker has answered. */
   const [boxes, setBoxes] = useState<Container[] | null>(null);
+  const [update, setUpdate] = useState<UpdateState>({ phase: "idle" });
+  const updateChecked = useRef(false);
   /** `all`, `running`, `problem`, `stopped`. */
   const [boxFilter, setBoxFilter] = useState("all");
   /** Container ids with an action under way. */
@@ -1139,6 +1154,54 @@ export function useApp() {
     },
     [flash, t, refreshProcesses],
   );
+
+  // --- updates ----------------------------------------------------------------
+  /**
+   * Looks for a newer version. `quiet` is the check at start: a failure there
+   * (offline, GitHub down) stays in the Settings card instead of interrupting,
+   * and a new version is announced once.
+   */
+  const checkUpdate = useCallback(
+    async (quiet = false) => {
+      if (!(await api.updaterConfigured())) {
+        setUpdate({ phase: "off" });
+        return;
+      }
+      setUpdate({ phase: "checking" });
+      try {
+        const info = await api.checkUpdate();
+        if (!info) {
+          setUpdate({ phase: "none" });
+          return;
+        }
+        setUpdate({ phase: "available", info });
+        if (quiet) notify("info", `${t.updNotice} v${info.version}`, t.updNoticeBody);
+      } catch (e) {
+        setUpdate({ phase: "error", error: String(e) });
+      }
+    },
+    [notify, t],
+  );
+
+  const installUpdate = useCallback(async () => {
+    setUpdate((u) => ({ ...u, phase: "downloading", done: 0, total: 0 }));
+    try {
+      await api.installUpdate((done, total) =>
+        setUpdate((u) => ({ ...u, phase: done >= total && total > 0 ? "installing" : "downloading", done, total })),
+      );
+      // The browser build ends up here; the real one is replaced before it does.
+      setUpdate((u) => ({ ...u, phase: "installing" }));
+    } catch (e) {
+      setUpdate((u) => ({ ...u, phase: "error", error: String(e) }));
+    }
+  }, []);
+
+  // Once per session, when the settings say so.
+  useEffect(() => {
+    if (!settings || updateChecked.current) return;
+    updateChecked.current = true;
+    if (settings.toggles.updateCheck) void checkUpdate(true);
+  }, [settings, checkUpdate]);
 
   // --- containers -------------------------------------------------------------
   const refreshBoxes = useCallback(async () => {
@@ -2143,6 +2206,9 @@ export function useApp() {
     stopProcess,
     stopping,
     visibleContainers,
+    update,
+    checkUpdate,
+    installUpdate,
     boxes,
     boxFilter,
     setBoxFilter,

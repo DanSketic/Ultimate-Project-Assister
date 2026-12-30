@@ -402,6 +402,15 @@ export interface Toggles {
   /** Ask GitHub about build state and deployments for projects with a remote. */
   github: boolean;
   docker: boolean;
+  /** Look for a new version once at start. */
+  updateCheck: boolean;
+}
+
+/** A newer version, as the release's `latest.json` describes it. */
+export interface UpdateInfo {
+  version: string;
+  notes: string;
+  date: string;
 }
 
 export interface Rule {

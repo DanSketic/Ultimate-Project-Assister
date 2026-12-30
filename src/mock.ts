@@ -38,6 +38,7 @@ import type {
   Settings,
   SyncStatus,
   ToolStatus,
+  UpdateInfo,
 } from "./types";
 
 const MB = 1024 * 1024;
@@ -497,7 +498,10 @@ export function settings(): Settings {
     navCollapsed: false,
     anchor: "left",
     folders: ["D:\\dev\\rust", "D:\\dev\\web", "D:\\dev\\py", "D:\\dev\\go", "D:\\dev\\ops"],
-    toggles: { scanStart: true, watchFs: true, deepGit: true, fetchOnScan: false, github: true, docker: false },
+    toggles: {
+      scanStart: true, watchFs: true, deepGit: true, fetchOnScan: false, github: true, docker: false,
+      updateCheck: true,
+    },
     ageDays: 30,
     cmdFavourites: [],
     favouritesOnly: false,
@@ -900,6 +904,26 @@ export function runningContainers(): Container[] {
       status: "Up 2 days", ports: "0.0.0.0:8025->8025/tcp", service: "", hostPorts: [8025],
       runSecs: 2 * 86400 + 3600, ...BOX, stack: "", projectId: "", project: "" },
   ];
+}
+
+/** A newer version than the one running, so the update card has something to offer. */
+export async function checkUpdate(): Promise<UpdateInfo | null> {
+  await pause(700);
+  const [major, minor] = __APP_VERSION__.split(".").map(Number);
+  return {
+    version: `${major}.${(minor ?? 0) + 1}.0`,
+    notes: "The app now updates itself: Settings checks for a new version and installs it in place.",
+    date: "2026-12-08T10:00:00Z",
+  };
+}
+
+/** Counts up to a three-megabyte download; the browser build has nothing to install. */
+export async function installUpdate(progress: (done: number, total: number) => void): Promise<void> {
+  const total = 3 * MB;
+  for (let done = 0; done <= total; done += total / 12) {
+    progress(done, total);
+    await pause(120);
+  }
 }
 
 /** Containers the sample session has stopped or removed, by id. */

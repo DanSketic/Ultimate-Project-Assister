@@ -281,7 +281,15 @@ export function Sidebar({ app }: { app: App }) {
           )}
         </button>
 
-        {item("set", <Sliders size={16} style={{ flex: "0 0 16px" }} />, t.navSet)}
+        {item(
+          "set",
+          <Sliders size={16} style={{ flex: "0 0 16px" }} />,
+          t.navSet,
+          // A new version waiting to be installed.
+          app.update.phase === "available" ? (
+            <span style={{ width: 6, height: 6, borderRadius: 99, background: "var(--acc)" }} title={t.updNotice} />
+          ) : undefined,
+        )}
         {navOpen && (
           <div
             style={{

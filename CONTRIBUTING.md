@@ -73,8 +73,42 @@ triggers on its own.
 
 4. `npm run check`, `npx tsc --noEmit` and `cargo test --lib` all clean.
 
-5. Regenerate the screenshots if anything visible changed, then `npm run build`
-   and attach the three installers to the GitHub release.
+5. Regenerate the screenshots if anything visible changed, commit the release,
+   tag it `vX.Y.Z` and push the tag. The **Release** workflow
+   (`.github/workflows/release.yml`) runs the checks, makes sure the tag and
+   the three version fields agree, builds the three installers signed for the
+   in-app updater, writes `latest.json`, and drafts a GitHub release with all
+   four attached and the changelog section as its notes. Read the draft, edit
+   the notes if they need it, and publish it: installed copies only see a
+   release once it is published.
+
+   The workflow needs two repository secrets, set once:
+
+   ```bash
+   gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/upa.key
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+   ```
+
+   The second one asks for the password rather than taking it on the command
+   line, so it stays out of the shell history.
+
+   To build locally instead, have the updater's private key in the
+   environment:
+
+   ```bash
+   TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/upa.key" npm run build
+   npm run updater-manifest
+   ```
+
+   `TAURI_SIGNING_PRIVATE_KEY` takes the key file's path or its content; a key
+   with a password also needs `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Attach the
+   three installers **and** `src-tauri/target/release/bundle/latest.json` to
+   the GitHub release. Without `latest.json` the installed copies never hear of
+   the release; the `.sig` files need not be attached, their content is in it.
+
+   The private key never goes into the repository. Losing it means installed
+   copies can no longer be updated and have to be reinstalled by hand, so keep
+   a copy somewhere safe.
 
 ## Regenerating the screenshots
 

@@ -10,6 +10,27 @@ are assigned when a release is cut — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **The app updates itself.** Every release so far had to be downloaded and
+  installed by hand. Settings now has an Updates card: the installed version,
+  a check, the new version's notes, and one button that downloads, verifies
+  and installs it, then starts the new version. The check also runs once at
+  start - one request for a small JSON file on GitHub, switchable off - and a
+  new version is announced once and marked on the Settings item. Every
+  download is checked against a public key built into the app, so a release
+  someone else put in its place is refused. A build without that key runs as
+  before and says updates are not configured, rather than failing to start.
+  `npm run updater-manifest` writes the `latest.json` a release carries.
+- **Releases are built on GitHub.** Pushing a version tag runs the checks,
+  builds the installers signed for the updater, writes `latest.json`, and
+  drafts the release with all four attached, to be read and published by
+  hand. The tag has to match the version in all three files, or nothing is
+  built. A machine with Windows Smart App Control no longer has to be able to
+  run the build tools for a release to happen.
+- Tauri moved to 2.13 along with the updater plugin, and the dialog plugin
+  and the CLI with it, since the build refuses mismatched versions.
+
 ## [1.13.0] - 2026-11-10
 
 ### Added

@@ -26,7 +26,13 @@ use store::Store;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    // The updater will not start without the public key it checks every
+    // download against. Until one is configured the app runs without it, and
+    // Settings says so, rather than the window failing to open at all.
+    let updater = context.config().plugins.0.contains_key("updater");
+
+    let mut builder = tauri::Builder::default()
         // Launching the app while it is already running - from the Start menu,
         // or by double-clicking the exe while it sits in the tray - brings the
         // window back instead of starting a second copy over the same files.
@@ -35,6 +41,13 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        // Relaunching after an update is installed.
+        .plugin(tauri_plugin_process::init());
+    if updater {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+
+    builder
         .setup(|app| {
             let dir = app
                 .path()
@@ -51,6 +64,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
+            commands::updater_configured,
             commands::save_settings,
             commands::set_window_context,
             commands::get_goals,

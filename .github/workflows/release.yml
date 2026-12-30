@@ -1,0 +1,125 @@
+# Builds the Windows installers on GitHub and drafts the release.
+#
+# Pushing a `v*` tag runs the checks, builds the three installers signed for
+# the in-app updater, writes `latest.json`, and drafts a GitHub release with
+# all four attached. The draft is reviewed and published by hand: installed
+# copies only see a release once it is published, because the updater asks
+# `releases/latest/download/latest.json`.
+#
+# Started by hand (Actions -> Release -> Run workflow) it does the same build
+# without a release, and keeps the installers as a downloadable artifact.
+#
+# Needs two repository secrets: TAURI_SIGNING_PRIVATE_KEY, the content of the
+# updater's private key file, and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # A tag names the version being released; the three files that carry it
+      # have to agree, or the installers would say something else.
+      - name: Version matches the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          conf="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          cargo="$(grep -m1 '^version = ' src-tauri/Cargo.toml | cut -d'"' -f2)"
+          for found in "$v" "$conf" "$cargo"; do
+            if [ "v$found" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $v, tauri.conf.json $conf, Cargo.toml $cargo."
+              exit 1
+            fi
+          done
+
+      - name: Checks
+        run: |
+          npm run check
+          npx tsc --noEmit
+          cargo test --lib --manifest-path src-tauri/Cargo.toml
+
+      - name: Build signed installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The TAURI_SIGNING_PRIVATE_KEY secret is not set; the installers cannot be signed for the updater."
+            exit 1
+          fi
+          npm run build
+
+      - name: Write latest.json
+        run: npm run updater-manifest
+
+      - name: Draft the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          b=src-tauri/target/release/bundle
+          v="${GITHUB_REF_NAME#v}"
+          {
+            node -p "require('./$b/latest.json').notes"
+            echo
+            echo "## Install"
+            echo
+            echo "Pick one — they install the same application, and update themselves from here on."
+            echo
+            echo "| File | Notes |"
+            echo "| --- | --- |"
+            echo "| \`Ultimate Project Assister_${v}_x64-setup.exe\` | NSIS installer, no admin rights needed |"
+            echo "| \`Ultimate Project Assister_${v}_x64_en-US.msi\` | MSI, English |"
+            echo "| \`Ultimate Project Assister_${v}_x64_hu-HU.msi\` | MSI, Hungarian |"
+            echo
+            echo "The builds are unsigned, so Windows SmartScreen shows a warning on first run:"
+            echo "*More info* → *Run anyway*."
+            echo
+            echo "Full changelog: https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md"
+          } > release-notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes-file release-notes.md \
+            "$b/nsis/Ultimate Project Assister_${v}_x64-setup.exe" \
+            "$b/msi/Ultimate Project Assister_${v}_x64_en-US.msi" \
+            "$b/msi/Ultimate Project Assister_${v}_x64_hu-HU.msi" \
+            "$b/latest.json"
+
+      - name: Keep the installers
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/latest.json
