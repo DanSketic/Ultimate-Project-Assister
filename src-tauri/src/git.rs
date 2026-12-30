@@ -679,6 +679,10 @@ mod tests {
         commit(&first, "readme.md", "one\n", "Anna");
         git(&first, &["push", "origin", "main"]);
         git(&root, &["clone", origin.to_str().unwrap(), "work"]);
+        // A rebase writes commits of its own, so the clone needs an identity
+        // even on a machine (a CI runner) that has none configured.
+        git(&work, &["config", "user.name", "Anna"]);
+        git(&work, &["config", "user.email", "anna@example.invalid"]);
 
         (scratch, first, work)
     }
