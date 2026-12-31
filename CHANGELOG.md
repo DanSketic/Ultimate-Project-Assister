@@ -10,6 +10,8 @@ are assigned when a release is cut — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-31
+
 ### Added
 
 - **The app updates itself.** Every release so far had to be downloaded and
@@ -816,6 +818,7 @@ Hungarian interface, light and dark themes, per-view window sizing, project
 scanning with git analysis, guarded cleanup, and a process runner with live log
 streaming. Never published.
 
+[1.14.0]: https://github.com/DanSketic/Ultimate-Project-Assister/releases/tag/v1.14.0
 [1.13.0]: https://github.com/DanSketic/Ultimate-Project-Assister/releases/tag/v1.13.0
 [1.12.0]: https://github.com/DanSketic/Ultimate-Project-Assister/releases/tag/v1.12.0
 [1.11.0]: https://github.com/DanSketic/Ultimate-Project-Assister/releases/tag/v1.11.0
